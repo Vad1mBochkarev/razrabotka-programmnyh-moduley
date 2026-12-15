@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Генератор документов: PDF, QR и Excel</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      margin: 0;
+      padding: 32px 20px;
+      background: #f3f4f6;
+      color: #111827;
+    }
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 24px 28px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 24px;
+    }
+    .subtitle {
+      margin: 0 0 24px;
+      color: #6b7280;
+      font-size: 14px;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+      padding: 14px 16px;
+      background: #f9fafb;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+    }
+    .filter-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    select, button, a.btn {
+      font-size: 14px;
+      padding: 8px 14px;
+      border-radius: 6px;
+      border: 1px solid #d1d5db;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    select {
+      background: #ffffff;
+      color: #111827;
+    }
+    .btn-excel {
+      background: #059669;
+      border-color: #059669;
+      color: #ffffff;
+      font-weight: 600;
+    }
+    .btn-excel:hover { background: #047857; }
+    .btn-view {
+      background: #2563eb;
+      border-color: #2563eb;
+      color: #ffffff;
+    }
+    .btn-view:hover { background: #1d4ed8; }
+    .btn-download {
+      background: #ffffff;
+      border-color: #d1d5db;
+      color: #111827;
+    }
+    .btn-download:hover { background: #f3f4f6; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    th, td {
+      padding: 12px 10px;
+      text-align: left;
+      border-bottom: 1px solid #e5e7eb;
+    }
+    th {
+      background: #f9fafb;
+      font-weight: 600;
+      color: #374151;
+    }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .actions {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .badge-paid { background: #d1fae5; color: #065f46; }
+    .badge-new { background: #dbeafe; color: #1e40af; }
+    .badge-cancelled { background: #fee2e2; color: #991b1b; }
+    .error-msg {
+      margin-top: 12px;
+      color: #b91c1c;
+      font-size: 14px;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Сервис генерации документов</h1>
+    <p class="subtitle">Практическая работа №4.3 — PDFKit, QRCode и ExcelJS в Express</p>
+
+    <div class="toolbar">
+      <div class="filter-group">
+        <label for="statusFilter"><strong>Статус заказов:</strong></label>
+        <select id="statusFilter">
+          <option value="">Все</option>
+          <option value="new">Новые</option>
+          <option value="paid">Оплаченные</option>
+          <option value="cancelled">Отменённые</option>
+        </select>
+      </div>
+      <button id="exportExcelBtn" class="btn-excel" type="button">
+        Экспорт в Excel (.xlsx)
+      </button>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>№ заказа</th>
+          <th>Дата</th>
+          <th>Клиент</th>
+          <th>Статус</th>
+          <th class="num">Позиций</th>
+          <th class="num">Итого</th>
+          <th style="text-align: right;">Документы PDF</th>
+        </tr>
+      </thead>
+      <tbody id="ordersBody"></tbody>
+    </table>
+
+    <div id="errorMsg" class="error-msg"></div>
+  </div>
+
+  <script>
+    const STATUS_MAP = {
+      new: { label: 'Новый', cls: 'badge-new' },
+      paid: { label: 'Оплачен', cls: 'badge-paid' },
+      cancelled: { label: 'Отменён', cls: 'badge-cancelled' }
+    };
+
+    const statusFilterEl = document.getElementById('statusFilter');
+    const ordersBodyEl = document.getElementById('ordersBody');
+    const exportExcelBtn = document.getElementById('exportExcelBtn');
+    const errorMsgEl = document.getElementById('errorMsg');
+
+    function formatRub(num) {
+      return Number(num).toLocaleString('ru-RU', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      }) + ' ₽';
+    }
+
+    async function loadOrders() {
+      errorMsgEl.style.display = 'none';
+      const status = statusFilterEl.value;
+      const query = status ? `?status=${encodeURIComponent(status)}` : '';
+      const response = await fetch(`/api/orders${query}`);
+      const data = await response.json();
+
+      ordersBodyEl.innerHTML = '';
+      if (!data.length) {
+        ordersBodyEl.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#6b7280;">Заказы не найдены</td></tr>';
+        return;
+      }
+
+      data.forEach((order) => {
+        const total = order.items.reduce((sum, item) => sum + item.qty * item.price, 0);
+        const st = STATUS_MAP[order.status] || { label: order.status, cls: '' };
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><strong>${order.number}</strong></td>
+          <td>${order.date}</td>
+          <td>${order.customer.name}<br><small style="color:#6b7280;">${order.customer.email}</small></td>
+          <td><span class="badge ${st.cls}">${st.label}</span></td>
+          <td class="num">${order.items.length}</td>
+          <td class="num"><strong>${formatRub(total)}</strong></td>
+          <td>
+            <div class="actions">
+              <a class="btn btn-view" href="/api/orders/${order.id}/pdf" target="_blank" rel="noopener">Открыть PDF</a>
+              <a class="btn btn-download" href="/api/orders/${order.id}/pdf?download=1">Скачать PDF</a>
+            </div>
+          </td>
+        `;
+        ordersBodyEl.appendChild(tr);
+      });
+    }
+
+    statusFilterEl.addEventListener('change', loadOrders);
+
+    exportExcelBtn.addEventListener('click', () => {
+      const status = statusFilterEl.value;
+      const query = status ? `?status=${encodeURIComponent(status)}` : '';
+      window.location.href = `/api/orders/export/xlsx${query}`;
+    });
+
+    loadOrders();
+  </script>
+</body>
+</html>
