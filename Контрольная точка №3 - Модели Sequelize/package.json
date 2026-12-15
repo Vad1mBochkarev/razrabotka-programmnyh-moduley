@@ -1,0 +1,14 @@
+{
+  "name": "sequelize-models-checkpoint-3",
+  "version": "1.0.0",
+  "description": "Контрольная точка №3 - Модели Sequelize (Вариант 1: Новости)",
+  "main": "queries.js",
+  "scripts": {
+    "seed": "node seed.js",
+    "queries": "node queries.js"
+  },
+  "dependencies": {
+    "sequelize": "^6.37.5",
+    "sqlite3": "^5.1.7"
+  }
+}
