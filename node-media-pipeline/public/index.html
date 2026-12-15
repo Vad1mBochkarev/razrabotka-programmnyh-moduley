@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Медиа-пайплайн: безопасная загрузка и оптимизация</title>
+  <style>
+    :root {
+      --bg: #f5f7fa;
+      --card: #ffffff;
+      --border: #dce2ec;
+      --text: #1e293b;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger: #dc2626;
+      --danger-hover: #b91c1c;
+      --error-bg: #fef2f2;
+      --error-border: #fecaca;
+      --success-bg: #f0fdf4;
+      --success-border: #bbf7d0;
+      --success-text: #166534;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 24px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1000px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 1.75rem;
+    }
+
+    .subtitle {
+      margin: 0 0 24px;
+      color: var(--muted);
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+      margin-bottom: 24px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+      align-items: end;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    label {
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    input[type="text"],
+    input[type="file"] {
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.95rem;
+      background: #fff;
+    }
+
+    input[type="range"] {
+      width: 100%;
+    }
+
+    button {
+      padding: 10px 18px;
+      border: none;
+      border-radius: 6px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .btn-danger {
+      background: var(--danger);
+      color: #fff;
+      padding: 6px 12px;
+      font-size: 0.85rem;
+    }
+
+    .btn-danger:hover {
+      background: var(--danger-hover);
+    }
+
+    .alert {
+      margin-top: 16px;
+      padding: 12px 14px;
+      border-radius: 6px;
+      font-size: 0.95rem;
+      display: none;
+    }
+
+    .alert.visible {
+      display: block;
+    }
+
+    .alert-error {
+      background: var(--error-bg);
+      border: 1px solid var(--error-border);
+      color: var(--danger);
+    }
+
+    .alert-success {
+      background: var(--success-bg);
+      border: 1px solid var(--success-border);
+      color: var(--success-text);
+    }
+
+    .gallery-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .gallery-header h2 {
+      margin: 0;
+      font-size: 1.25rem;
+    }
+
+    .gallery {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 16px;
+    }
+
+    .item-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .item-thumb {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      object-fit: cover;
+      background: #e2e8f0;
+      display: block;
+    }
+
+    .item-body {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      background: #e0e7ff;
+      color: #1e40af;
+      align-self: flex-start;
+    }
+
+    .meta-row {
+      font-size: 0.88rem;
+      color: var(--text);
+    }
+
+    .meta-muted {
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
+
+    .item-actions {
+      margin-top: auto;
+      padding-top: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .link-full {
+      color: var(--primary);
+      text-decoration: none;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    .link-full:hover {
+      text-decoration: underline;
+    }
+
+    .empty-state {
+      color: var(--muted);
+      text-align: center;
+      padding: 32px;
+      background: var(--card);
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Сервис оптимизации изображений</h1>
+    <p class="subtitle">Проверка magic bytes, очистка EXIF, конвертация в WebP и SVG-водяной знак</p>
+
+    <section class="card">
+      <form id="uploadForm">
+        <div class="form-grid">
+          <div class="field">
+            <label for="imageInput">Файл изображения (до 5 МБ)</label>
+            <input id="imageInput" name="image" type="file" required>
+          </div>
+
+          <div class="field">
+            <label for="watermarkInput">Водяной знак (до 30 символов)</label>
+            <input id="watermarkInput" name="watermark" type="text" maxlength="30" placeholder="Например: © Demo 2026">
+          </div>
+
+          <div class="field">
+            <label for="qualityInput">Качество WebP: <span id="qualityValue">80</span></label>
+            <input id="qualityInput" name="quality" type="range" min="30" max="95" value="80">
+          </div>
+
+          <div class="field">
+            <button id="submitBtn" type="submit" class="btn-primary">Загрузить</button>
+          </div>
+        </div>
+      </form>
+
+      <div id="errorBox" class="alert alert-error" role="alert"></div>
+      <div id="successBox" class="alert alert-success" role="status"></div>
+    </section>
+
+    <section>
+      <div class="gallery-header">
+        <h2>Галерея обработанных изображений</h2>
+        <span id="countLabel" class="meta-muted"></span>
+      </div>
+      <div id="gallery" class="gallery"></div>
+    </section>
+  </div>
+
+  <script>
+    const uploadForm = document.getElementById('uploadForm');
+    const imageInput = document.getElementById('imageInput');
+    const watermarkInput = document.getElementById('watermarkInput');
+    const qualityInput = document.getElementById('qualityInput');
+    const qualityValue = document.getElementById('qualityValue');
+    const submitBtn = document.getElementById('submitBtn');
+    const errorBox = document.getElementById('errorBox');
+    const successBox = document.getElementById('successBox');
+    const gallery = document.getElementById('gallery');
+    const countLabel = document.getElementById('countLabel');
+
+    qualityInput.addEventListener('input', () => {
+      qualityValue.textContent = qualityInput.value;
+    });
+
+    function showError(message) {
+      successBox.classList.remove('visible');
+      errorBox.textContent = message;
+      errorBox.classList.add('visible');
+    }
+
+    function showSuccess(message) {
+      errorBox.classList.remove('visible');
+      successBox.textContent = message;
+      successBox.classList.add('visible');
+    }
+
+    function clearMessages() {
+      errorBox.classList.remove('visible');
+      successBox.classList.remove('visible');
+    }
+
+    function formatBytes(bytes) {
+      if (bytes < 1024) return `${bytes} Б`;
+      if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} КБ`;
+      return `${(bytes / (1024 * 1024)).toFixed(2)} МБ`;
+    }
+
+    async function loadGallery() {
+      try {
+        const res = await fetch('/api/images');
+        if (!res.ok) {
+          throw new Error(`Ошибка загрузки списка: HTTP ${res.status}`);
+        }
+        const items = await res.json();
+        renderGallery(items);
+      } catch (err) {
+        showError(err.message);
+      }
+    }
+
+    function renderGallery(items) {
+      countLabel.textContent = `Всего: ${items.length}`;
+      gallery.innerHTML = '';
+
+      if (items.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'empty-state';
+        empty.textContent = 'Пока нет загруженных изображений.';
+        gallery.appendChild(empty);
+        return;
+      }
+
+      for (const item of items) {
+        const card = document.createElement('article');
+        card.className = 'item-card';
+
+        const img = document.createElement('img');
+        img.className = 'item-thumb';
+        img.src = item.thumbUrl;
+        img.alt = `Миниатюра ${item.id}`;
+
+        const body = document.createElement('div');
+        body.className = 'item-body';
+
+        const badge = document.createElement('span');
+        badge.className = 'badge';
+        badge.textContent = `Исходник: ${item.format}`;
+
+        const sizeRow = document.createElement('div');
+        sizeRow.className = 'meta-row';
+        sizeRow.textContent = `Размер: ${formatBytes(item.originalSize)} → ${formatBytes(item.finalSize)} (${item.compressionPercent >= 0 ? 'экономия ' + item.compressionPercent : '+' + Math.abs(item.compressionPercent)}%)`;
+
+        const dimsRow = document.createElement('div');
+        dimsRow.className = 'meta-muted';
+        dimsRow.textContent = `${item.width}×${item.height} px · WebP Q${item.quality}${item.watermark ? ` · знак: "${item.watermark}"` : ''}`;
+
+        const actions = document.createElement('div');
+        actions.className = 'item-actions';
+
+        const fullLink = document.createElement('a');
+        fullLink.className = 'link-full';
+        fullLink.href = item.fullUrl;
+        fullLink.target = '_blank';
+        fullLink.rel = 'noopener noreferrer';
+        fullLink.textContent = 'Открыть полную версию';
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn-danger';
+        delBtn.textContent = 'Удалить';
+        delBtn.addEventListener('click', () => deleteImage(item.id));
+
+        actions.append(fullLink, delBtn);
+        body.append(badge, sizeRow, dimsRow, actions);
+        card.append(img, body);
+        gallery.appendChild(card);
+      }
+    }
+
+    async function deleteImage(id) {
+      clearMessages();
+      try {
+        const res = await fetch(`/api/images/${encodeURIComponent(id)}`, {
+          method: 'DELETE'
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showError(`Ошибка ${res.status}: ${data.error || 'Не удалось удалить изображение'}`);
+          return;
+        }
+        showSuccess('Изображение удалено.');
+        await loadGallery();
+      } catch (err) {
+        showError(`Сетевая ошибка: ${err.message}`);
+      }
+    }
+
+    uploadForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearMessages();
+
+      const file = imageInput.files[0];
+      if (!file) {
+        showError('Выберите файл для загрузки.');
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append('image', file);
+      formData.append('watermark', watermarkInput.value);
+      formData.append('quality', qualityInput.value);
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Обработка...';
+
+      try {
+        // Не задаём Content-Type вручную, чтобы браузер сам добавил boundary=...
+        const res = await fetch('/api/images', {
+          method: 'POST',
+          body: formData
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+          showError(`Ошибка ${res.status}: ${data.error || 'Ошибка загрузки файла'}`);
+          return;
+        }
+
+        showSuccess(`Файл обработан (${data.format.toUpperCase()} → WebP, экономия ${data.compressionPercent}%).`);
+        uploadForm.reset();
+        qualityValue.textContent = qualityInput.value;
+        await loadGallery();
+      } catch (err) {
+        showError(`Сетевая ошибка: ${err.message}`);
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Загрузить';
+      }
+    });
+
+    loadGallery();
+  </script>
+</body>
+</html>
